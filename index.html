@@ -123,8 +123,17 @@
   .contact-list strong{font-weight:500;font-size:14px}
   .contact-list em{font-style:normal;color:var(--red);font:600 18px var(--display)}
   footer{position:relative;z-index:5;text-align:center;color:var(--muted);font-size:12px;padding:0 20px 110px}
+  footer .credit{display:inline-block;margin-top:6px;font-size:11px;opacity:.75}
+  footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 
   /* hud */
+  .mute{height:34px;padding:0 11px;gap:7px;flex:none;border-radius:10px;font:700 11px var(--display);letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--gold, #d8b45a);display:flex;align-items:center;cursor:pointer}
+  .mute:hover{border-color:var(--gold, #d8b45a)}.mute:focus-visible{outline:2px solid var(--amber)}
+  .mute .x{display:none}.mute.off{color:#9a9ca3}.mute.off .x{display:block}.mute.off .on{display:none}
+  @media (max-width:520px){.mute .lbl{display:none}.mute{padding:0;width:34px;justify-content:center}}
+  .mute.playing svg{animation:beat .43s ease-in-out infinite alternate}@keyframes beat{to{transform:scale(1.12)}}
+  .mute.waiting{border-color:var(--gold, #d8b45a);animation:nudge 1.4s ease-in-out infinite}@keyframes nudge{50%{box-shadow:0 0 0 5px rgba(216,180,90,.22)}}
+  @media (prefers-reduced-motion:reduce){.mute.playing svg,.mute.waiting{animation:none}}
   .hud{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:16px;background:rgba(10,10,13,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 16px}
   .gear{display:flex;gap:4px}
   .gear button{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;font:700 13px var(--display);color:#6b6b76;border:1px solid transparent;transition:.2s}
@@ -244,7 +253,7 @@
 </script>
 </head>
 <body>
-<div class="loader" id="loader"><div>Warming up the turbo</div></div>
+<div class="loader" id="loader"><div id="loadMsg">Warming up the turbo</div></div>
 <div class="start" id="startScreen" role="dialog" aria-modal="true" aria-label="Start screen">
   <div class="start-inner">
     <div class="start-kicker">Portfolio · 2026 edition</div>
@@ -445,7 +454,7 @@
     </div>
   </section>
 </main>
-<footer>© 2026 Ayaan Khan · Hand-built in three.js · Tuned in Waterloo</footer>
+<footer>© 2026 Ayaan Khan · Built in three.js · Tuned in Waterloo<br><span class="credit">Car model based on <a href="https://sketchfab.com/3d-models/jdm-style-drift-car-67613c6c3f8941479fb38b2c3506d319" target="_blank" rel="noopener">“JDM style Drift Car”</a> by <a href="https://sketchfab.com/jeandiz" target="_blank" rel="noopener">SpatialNeglect</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Repainted, re-plated and rigged for this site.</span></footer>
 
 <div class="hud" role="navigation" aria-label="Gear selector">
   <div class="gear">
@@ -458,6 +467,7 @@
   </div>
   <div class="speedo"><b id="kmh">000</b><small>km/h</small></div>
   <div class="tach"><div class="bar"><div class="fill" id="tachFill"></div></div><div class="lbl"><span>RPM</span><b id="gearName">Parked</b></div></div>
+  <button class="mute" id="muteBtn" type="button" aria-pressed="false" aria-label="Mute music" title="Mute / unmute music (M)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="lbl">Mute</span></button>
 </div>
 
 <script>
@@ -487,7 +497,7 @@
     });
     if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) { document.getElementById('loader').classList.add('gone'); document.body.classList.add('no-webgl'); }
     // fallback: hide loader if 3D never starts
-    setTimeout(()=>{const l=document.getElementById('loader');if(l&&!l.classList.contains('gone')){l.classList.add('gone');document.body.classList.add('no-webgl')}},8000);
+    setTimeout(()=>{if(window.__3d)return;const l=document.getElementById('loader');if(l&&!l.classList.contains('gone')){l.classList.add('gone');document.body.classList.add('no-webgl')}},8000);
   })();
 </script>
 
@@ -501,6 +511,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+window.__3d = 1;
 
 const canvas = document.getElementById('scene');
 let renderer;
@@ -771,10 +784,14 @@ function buildToronto(rnd, glowTex, poleM) {
   // ---- Toronto street-name signs ----
   {
     const signTex = (txt, sub) => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#123f8c'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.strokeRect(8, 8, 496, 112); g.fillStyle = '#fff'; g.font = 'bold 62px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 256, sub ? 56 : 66); if (sub) { g.font = '600 22px Inter, sans-serif'; g.fillText(sub, 256, 103); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    // two-sided signs: a front and a back face each read the right way round
+    const plate = (txt, x, y, z, ry) => {
+      const tex = signTex(...txt), m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 });
+      for (const flip of [0, Math.PI]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), m); s.position.set(x, y, z); s.rotation.y = ry + flip; scene.add(s); }
+    };
     const post = (x, z, a, b) => {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 8), poleM); p.position.set(x, 1.7, z); scene.add(p);
-      const s1 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshStandardMaterial({ map: signTex(...a), side: THREE.DoubleSide, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex(...a), emissiveIntensity: 0.25 })); s1.position.set(x, 3.25, z); scene.add(s1);
-      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshStandardMaterial({ map: signTex(...b), side: THREE.DoubleSide, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex(...b), emissiveIntensity: 0.25 })); s2.position.set(x, 3.68, z); s2.rotation.y = Math.PI / 2; scene.add(s2);
+      plate(a, x, 3.25, z, 0); plate(b, x, 3.68, z, Math.PI / 2);
     };
     post(6.2, 3.2, ['QUEEN ST W'], ['SPADINA AVE']);
     post(13.4, -6.6, ['QUEEN ST W'], ['SPADINA AVE']);
@@ -849,7 +866,8 @@ const M = {
   wingAl: new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.28 }),
   head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 0.6 }),
   tail: new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1020, emissiveIntensity: 1.6 }),
-  tailDim: new THREE.MeshPhysicalMaterial({ color: 0x3a0306, emissive: 0x5a0008, emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1 }),
+  lensDark: new THREE.MeshPhysicalMaterial({ color: 0x0c0f12, roughness: 0.05, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.02 }),
+  tailDim: new THREE.MeshStandardMaterial({ color: 0x2a0204, emissive: 0x6a000a, emissiveIntensity: 0.7, roughness: 0.45, metalness: 0, envMapIntensity: 0.3 }),
   lens: new THREE.MeshPhysicalMaterial({ color: 0xdfe8ff, roughness: 0.0, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.4 }),
   ambient: new THREE.MeshStandardMaterial({ color: 0x2a1c00, emissive: 0xffbe3b, emissiveIntensity: 1.5 }),
   bottle: new THREE.MeshPhysicalMaterial({ color: 0x1c1d21, metalness: 0.8, roughness: 0.22, clearcoat: 1 }),
@@ -965,7 +983,13 @@ const BODY = (() => {
   }
   // does (x, y, z) sit inside the body? used to seat lights and plates on the surface
   function inside(x, y, z) { const S = sect(x); if (S.h <= 0 || S.w <= 0) return false; return Math.pow(Math.abs(z) / S.w, 4.2) + Math.pow(Math.abs(y - S.yc) / S.h, 4.2) <= 1; }
-  function surfaceX(y, z, dir) { let x = dir > 0 ? NOSE + NOSE_L : TAIL - TAIL_L; while (!inside(x, y, z) && Math.abs(x) > 1.5) x -= dir * 0.002; return x; }
+  function surfaceX(y, z, dir) { // coarse march inward, then bisect to ~0.5mm
+    let x = dir > 0 ? NOSE + NOSE_L : TAIL - TAIL_L;
+    while (!inside(x, y, z) && Math.abs(x) > 1.5) x -= dir * 0.02;
+    let out = x + dir * 0.02, inn = x;
+    for (let i = 0; i < 6; i++) { const m = (out + inn) / 2; if (inside(m, y, z)) inn = m; else out = m; }
+    return inn;
+  }
   function sideZ(x, y) {
     const S = sect(x), v = Math.min(1, Math.abs(y - S.yc) / S.h);
     let z = S.w * Math.pow(1 - v ** 4.2, 1 / 4.2);
@@ -1084,27 +1108,45 @@ for (let i = -4; i <= 4; i++) box(0.02, 0.08, 0.012, M.carbon, onNose(0.3, 0.45,
 box(0.34, 0.022, 1.7, M.carbon, onNose(0.21, 0.6, -0.12), 0.19, 0);                    // splitter
 box(0.28, 0.07, 1.3, M.carbon, onTail(0.25, 0.6, -0.1), 0.23, 0);                      // diffuser
 for (let i = -2; i <= 2; i++) box(0.32, 0.075, 0.01, M.carbon, onTail(0.25, 0.6, -0.05), 0.18, i * 0.22);
-const headL = [];
+/* ---------- lights: thin shells that follow the body surface, so they sit flush ---------- */
+// map(a, b) -> [y, z] over a, b in [0, 1]; each point is projected onto the nose (dir 1) or tail (dir -1)
+function shell(dir, map, off, mat, na = 40, nb = 10) {
+  const P = [];
+  for (let j = 0; j <= nb; j++) { P.push([]); for (let i = 0; i <= na; i++) { const [y, z] = map(i / na, j / nb); P[j].push(new THREE.Vector3(BODY.surfaceX(y, z, dir) + dir * off, y, z)); } }
+  const idx = [], pos = [];
+  for (const row of P) for (const p of row) pos.push(p.x, p.y, p.z);
+  for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const k = j * (na + 1) + i; idx.push(k, k + 1, k + na + 2, k, k + na + 2, k + na + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const nr = g.attributes.normal; for (let i = 0; i < nr.count; i++) if (nr.getX(i) * dir < 0) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
+  const m = mesh(g, mat, car, false); m.material.side = THREE.DoubleSide; return m;
+}
+const disc = (cy, cz, r1, r0 = 0) => (a, b) => { const t = a * Math.PI * 2, r = r0 + (r1 - r0) * b; return [cy + Math.sin(t) * r, cz + Math.cos(t) * r]; };
 for (const s of [-1, 1]) {
-  const zx = onNose(0.57, 0.6);
-  const housing = rbox(0.1, 0.09, 0.4, 0.035, M.gloss, zx - 0.02, 0.57, s * 0.6); housing.rotation.y = s * 0.42;
-  const h = rbox(0.012, 0.012, 0.3, 0.005, M.head, zx + 0.02, 0.605, s * 0.6); h.rotation.y = s * 0.42; headL.push(h); // LED brow
-  const hg = new THREE.Group(); hg.position.set(zx + 0.005, 0.565, s * 0.6); hg.rotation.y = s * 0.42; car.add(hg);
-  for (const dz of [-0.08, 0.08]) {
-    const bowl = mesh(new THREE.SphereGeometry(0.04, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.chrome, hg); bowl.rotation.z = -Math.PI / 2; bowl.position.set(0.0, 0, dz);
-    const lens = mesh(new THREE.SphereGeometry(0.026, 20, 14), M.lens, hg); lens.position.set(0.018, 0, dz);
-    const core = mesh(new THREE.CircleGeometry(0.012, 16), M.head, hg); core.rotation.y = Math.PI / 2; core.position.set(0.045, 0, dz);
+  // headlight: a swept lens, thin by the grille and taller at the fender
+  const Za = s * 0.3, Zb = s * 0.8, YC = 0.585;
+  const lens = (inset) => (a, b) => { const z = Za + (Zb - Za) * (0.03 + 0.94 * a), h = (0.065 + 0.095 * Math.pow(a, 0.7)) - inset; return [YC + 0.01 * a + (b - 0.5) * h, z]; };
+  shell(1, lens(0), 0.006, M.rubber, 48, 6);
+  shell(1, lens(0.014), 0.009, M.lensDark, 48, 6);
+  for (const a of [0.5, 0.8]) {
+    const z = Za + (Zb - Za) * (0.03 + 0.94 * a), y = YC + 0.01 * a - 0.006;
+    shell(1, disc(y, z, 0.036, 0.024), 0.012, M.chrome, 40, 3);
+    shell(1, disc(y, z, 0.024), 0.013, M.head, 40, 3);
   }
-  const fog = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 20), M.head); fog.rotation.z = Math.PI / 2; fog.position.set(onNose(0.3, 0.7, 0.004), 0.3, s * 0.7);
+  shell(1, (a, b) => { const [y, z] = lens(0.014)(0.12 + 0.86 * a, 1); return [y - 0.012 * b, z]; }, 0.012, M.head, 48, 2); // LED brow
+  shell(1, disc(0.3, s * 0.69, 0.035), 0.008, M.head, 32, 3); // fog light
+
+  // taillight: smoked red band with two ring lamps
+  const Ta = s * 0.32, Tb = s * 0.78, TC = 0.66;
+  const band = (inset) => (a, b) => [TC + (b - 0.5) * (0.11 - inset), Ta + (Tb - Ta) * (0.02 + 0.96 * a)];
+  shell(-1, band(0), 0.006, M.rubber, 40, 6);
+  shell(-1, band(0.016), 0.009, M.tailDim, 40, 6);
+  for (const a of [0.34, 0.7]) {
+    const z = Ta + (Tb - Ta) * a;
+    shell(-1, disc(TC, z, 0.036, 0.024), 0.012, M.tail, 40, 3);
+    shell(-1, disc(TC, z, 0.01), 0.012, M.tail, 24, 2);
+  }
 }
-rbox(0.04, 0.03, 0.9, 0.012, M.tail, onTail(0.75, 0.45, 0.004), 0.75, 0);              // light bar
-for (const s of [-1, 1]) {
-  const tx = onTail(0.66, 0.62);
-  const t1 = rbox(0.08, 0.12, 0.38, 0.035, M.gloss, tx + 0.015, 0.66, s * 0.6); t1.rotation.y = -s * 0.38;
-  const t2 = rbox(0.03, 0.085, 0.32, 0.02, M.tailDim, tx - 0.008, 0.66, s * 0.6); t2.rotation.y = -s * 0.38;
-  const tg = new THREE.Group(); tg.position.set(tx - 0.03, 0.66, s * 0.6); tg.rotation.y = -s * 0.38 + Math.PI; car.add(tg);
-  for (const dz of [-0.085, 0.085]) { const ring = mesh(new THREE.TorusGeometry(0.03, 0.007, 8, 28), M.tail, tg); ring.rotation.y = Math.PI / 2; ring.position.z = dz; const dot = mesh(new THREE.CircleGeometry(0.012, 16), M.tail, tg); dot.rotation.y = -Math.PI / 2; dot.position.set(-0.002, 0, dz); }
-}
+shell(-1, (a, b) => [0.738 + 0.014 * b, -0.36 + 0.72 * a], 0.006, M.tail, 40, 2); // light bar
 for (const z of [0.5, 0.62]) { const ex = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 20, 1, true), M.chrome); ex.rotation.z = Math.PI / 2; ex.position.set(onTail(0.26, z, 0.02), 0.24, z); }
 const plateTex = textTexture([['4YAAN', 'bold 100px Chakra Petch, sans-serif', '#10161a', 256, 160]], 512, 256, '#f2f2f2', (g, w, h) => { g.strokeStyle = '#10161a'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16); g.font = '600 30px Inter, sans-serif'; g.fillStyle = '#0b5a2e'; g.textAlign = 'center'; g.fillText('STREET TUNED', w / 2, 218); });
 for (const [dir, y] of [[1, 0.44], [-1, 0.48]]) {
@@ -1386,6 +1428,140 @@ pinAnchors.trunk = [-1.7, 0.95, 0];
 car.traverse(c => { if (c.isMesh && c.userData.go !== undefined && !clickables.includes(c)) clickables.push(c); });
 car.traverse(c => { if (c.isMesh && c.userData.go === undefined) { c.userData.go = 0; clickables.push(c); } });
 
+/* ---------- the car model: a detailed 3D model (CC BY 4.0, credited in the footer), repainted and rigged ---------- */
+// Loaded before the page starts. If it fails, the hand-built car above stays as the fallback.
+const model = { ok: false, doorD: null, doorP: null, hatch: null, wheels: [], headMats: [], tailMats: [], mats: [] };
+try {
+  const loadMsg = document.getElementById('loadMsg');
+  const url = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700 ? 'models/car-lite.glb' : 'models/car.glb';
+  const progress = e => { if (e.total) loadMsg.textContent = `Warming up the turbo ${Math.round(e.loaded / e.total * 100)}%`; };
+  let gltf;
+  for (let tries = 0; ; tries++) {          // a dropped connection mid-download gets two more goes before the fallback car
+    try { gltf = await new GLTFLoader().loadAsync(url + (tries ? `?retry=${tries}` : ''), progress); break; }
+    catch (err) { if (tries >= 2) throw err; loadMsg.textContent = 'Reconnecting…'; await new Promise(r => setTimeout(r, 800)); }
+  }
+  const S = 2.76 / 325;                          // model wheelbase (cm) -> site wheelbase (m)
+  const holder = new THREE.Group();
+  holder.rotation.y = Math.PI / 2;               // model front is +z, site front is +x
+  holder.scale.setScalar(S);
+  holder.position.set(-19.5 * S, -1.04 * S, 0.75 * S);
+  holder.add(gltf.scene); car.add(holder);
+  car.updateMatrixWorld(true);
+
+  // the packed model's bounds are off, so three.js would skip parts that are on screen as the car drives back in
+  // hide the hand-built car, keep the shadow, underglow, glovebox and trunk cargo
+  const keep = new Set([car.children[0]]);
+  glove.traverse(o => keep.add(o)); cargo.traverse(o => keep.add(o));
+  car.traverse(o => { if (o.isMesh && !keep.has(o) && o.material !== M.neon && !holder.getObjectById(o.id)) o.visible = false; });
+
+  const inCar = new THREE.Matrix4().copy(car.matrixWorld).invert();
+  const toCar = o => new THREE.Matrix4().multiplyMatrices(inCar, o.matrixWorld);
+  const centre = o => new THREE.Box3().setFromObject(o, true).applyMatrix4(inCar).getCenter(new THREE.Vector3());
+  const pivot = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); car.add(g); g.updateMatrixWorld(true); return g; };
+  const named = n => gltf.scene.getObjectByName(n);
+  const meshesOf = o => { const a = []; o?.traverse(c => { if (c.isMesh) a.push(c); }); return a; };
+
+  // split a mesh's triangles into groups by a test on each triangle's centre (in car space)
+  function split(m, tests) {
+    const g = m.geometry, idx = g.index.array, pos = g.attributes.position, mw = toCar(m);
+    const buckets = tests.map(() => []), rest = [], c = new THREE.Vector3(), nrm = new THREE.Vector3(), tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < idx.length; i += 3) {
+      for (let k = 0; k < 3; k++) tri[k].fromBufferAttribute(pos, idx[i + k]).applyMatrix4(mw);
+      c.copy(tri[0]).add(tri[1]).add(tri[2]).multiplyScalar(1 / 3);
+      nrm.subVectors(tri[1], tri[0]).cross(new THREE.Vector3().subVectors(tri[2], tri[0])).normalize();
+      const t = tests.findIndex(f => f(c, nrm));
+      (t < 0 ? rest : buckets[t]).push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    const make = list => { const ng = g.clone(); ng.setIndex(list); const nm = new THREE.Mesh(ng, m.material); nm.applyMatrix4(mw); return nm; };
+    const out = buckets.map(b => (b.length ? make(b) : null));
+    if (rest.length) { const r = make(rest); car.add(r); }
+    m.parent.remove(m);
+    return out;
+  }
+
+  // doors: one mesh in the model, cut into driver (+z) and passenger (-z) halves, hinged at the front edge
+  const HX = 0.675, DX0 = -0.8;
+  model.doorD = pivot(HX, 0, 0.93); model.doorP = pivot(HX, 0, -0.93);
+  const onDoor = z => c => c.x > DX0 && c.x < HX + 0.02 && c.z * z > 0.62 && c.y > 0.25;
+  const toDoors = m => { const [d, p] = split(m, [onDoor(1), onDoor(-1)]); if (d) model.doorD.attach(d); if (p) model.doorP.attach(p); };
+  for (const n of ['Doors', 'window_frames', 'glass', 'Window', 'mirrors', 'door_handle', 'door_handle001']) meshesOf(named(n)).forEach(m => { if (n === 'glass') return; toDoors(m); });
+
+  // hatch: lid, rear glass, wing and rear wiper lift together from the roof line
+  model.hatch = pivot(-0.885, 1.36, 0);
+  for (const n of ['Trunk', 'Spoiler', 'wiper']) meshesOf(named(n)).forEach(m => model.hatch.attach(m));
+  meshesOf(named('glass')).forEach(m => {
+    const side = z => (c, n) => c.x > -0.76 && c.x < 0.5 && c.z * z > 0.5 && c.y > 0.85 && Math.abs(n.z) > 0.55;
+    const [d, p, h] = split(m, [side(1), side(-1), (c, n) => c.x < -0.9 && Math.abs(n.z) < 0.55 && c.y > 1.0]);
+    if (d) model.doorD.attach(d); if (p) model.doorP.attach(p); if (h) model.hatch.attach(h);
+  });
+
+  // wheels spin about their own centres
+  wheels.length = 0;
+  for (const n of ['Circle080', 'Circle077', 'Circle054', 'Circle056']) {
+    const w = named(n); if (!w) continue;
+    const c = centre(w), pv = pivot(c.x, c.y, c.z); pv.attach(w); wheels.push(pv);
+  }
+
+  // paint, glass, plate, lights
+  const plateTex = textTexture([['ONTARIO', 'bold 40px Chakra Petch, sans-serif', '#1d3f8f', 256, 52], ['4YAAN', 'bold 128px Chakra Petch, sans-serif', '#1d3f8f', 256, 176], ['YOURS TO DISCOVER', '600 22px Chakra Petch, sans-serif', '#1d3f8f', 256, 232]], 512, 256, '#f4f4f0', (g, w, h) => { g.strokeStyle = '#1d3f8f'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20); });
+  car.traverse(o => {
+    if (!o.isMesh || !o.material || !o.material.name && o.material.isMeshBasicMaterial) return;
+    const n = o.material.name || '';
+    if (n === 'Livery') o.material = M.paint;
+    else if (n === 'Glass') o.material = M.glass;
+    else if (n === 'Mirror') o.material = M.lensDark;
+    else if (n === 'Licence_Plate') { const m = o.material.clone(); m.map = plateTex; m.normalMap = null; m.color.set(0xffffff); o.material = m; }
+    else if (n === 'headlights') { if (!model.headMats.includes(o.material)) model.headMats.push(o.material); }
+    else if (n === 'Tail_Lights') { if (!model.tailMats.includes(o.material)) { model.tailMats.push(o.material); o.material.emissiveIntensity = Math.min(o.material.emissiveIntensity, 0.55); } }
+    if (o.material.isMeshStandardMaterial && !model.mats.includes(o.material) && !Object.values(M).includes(o.material)) model.mats.push(o.material);
+    o.castShadow = o.receiveShadow = true;
+  });
+
+  // what each part opens when clicked: 1 cabin, 2 engine, 3 glovebox, 4 trunk, 5 keys
+  clickables.length = 0;
+  car.traverse(o => {
+    if (!o.isMesh || !o.visible) return;
+    let a = o, go = null;
+    while (a && a !== car) { if (a === model.doorD) go = 1; else if (a === model.doorP) go = 3; else if (a === model.hatch || a === cargo) go = 4; else if (a === glove) go = 3; a = a.parent; }
+    if (go === null && o.geometry) {
+      const c = centre(o), nm = (o.material?.name || '') + o.name;
+      go = /headlight|Front_Bumper|front_spoiler/i.test(nm) ? 5 : c.x > 0.72 ? 2 : c.x < -1.6 ? 4 : 1;
+    }
+    o.userData.go = go ?? 0; clickables.push(o);
+  });
+
+  // gold-and-black 05 vinyl, projected onto each door's curved skin
+  const vinylM = new THREE.MeshPhysicalMaterial({ map: decalTex, transparent: true, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false });
+  for (const [pv, side] of [[model.doorD, 1], [model.doorP, -1]]) {
+    const target = pv.children.find(c => c.isMesh && c.material === M.paint);
+    if (!target) continue;
+    const at = car.localToWorld(new THREE.Vector3(-0.06, 0.56, side * 0.98));
+    const rot = new THREE.Euler(0, side > 0 ? 0 : Math.PI, 0);
+    rot.y += car.rotation.y;
+    const d = new THREE.Mesh(new DecalGeometry(target, at, rot, new THREE.Vector3(1.45, 0.62, 0.8)), vinylM);
+    scene.add(d); pv.attach(d);
+  }
+
+  // the logbook rides on the passenger seat (this car has no glovebox lid); labels and stops follow the new cabin, driver on +z
+  glove.visible = false;
+  Object.assign(pinAnchors, {
+    cabin: [0.15, 1.0, 0.38], glovebox: [0.42, 0.86, -0.45],
+    block: [1.35, 1.0, 0.0], intake: [1.05, 0.98, 0.3], airbox: [1.8, 0.92, 0.45],
+    battery: [1.0, 0.88, -0.62], fuse: [1.5, 0.88, -0.6], coolant: [1.85, 0.75, -0.63],
+  });
+  // nitrous kit: a tighter row that fits between this car's trunk walls, sitting on the floor
+  const CZ = 0.66, CX = -0.08, CY = 0.06;
+  cargo.children.forEach(o => {
+    o.position.z *= CZ;
+    if (o.geometry?.type === 'BoxGeometry') o.scale.z = CZ;
+    if (o.geometry?.type === 'CylinderGeometry' && o.geometry.parameters.height > 1) o.scale.y = CZ;
+  });
+  cargo.position.set(CX, CY, 0);
+  for (const id of ['p0', 'p1', 'p2', 'p3', 'p4']) { const a = pinAnchors[id]; a[0] += CX; a[1] = 0.86 + CY; a[2] *= CZ; }
+  car.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); // packed-model bounds are off: never skip a part that is on screen
+  model.ok = true;
+} catch (err) { console.warn('car model failed to load, using the built-in car', err); }
+
 // spotlights for headlights (contact stop)
 const beams = [];
 for (const s of [-1, 1]) {
@@ -1420,9 +1596,9 @@ document.querySelectorAll('.sg[data-pin]').forEach(sg => {
 // cam: position, target; parts: hood, doorL, doorR, trunk, glove; lights: interior/bay/trunk/head
 const STOPS = [
   { cam: [5.6, 1.75, -5.7], tgt: [0, 0.85, 0], hood: 0, dL: 0, dR: 0, trunk: 0, glove: 0, head: 0.6, exp: 1.0 },
-  { cam: [-1.8, 1.55, -2.6], tgt: [0.15, 0.62, -0.25], hood: 0, dL: 1, dR: 0, trunk: 0, glove: 0, cabin: 1, head: 0.6, exp: 1.1, fov: 38 },
+  { cam: [-1.8, 1.6, 2.6], tgt: [0.15, 0.75, 0.25], hood: 0, dL: 1, dR: 0, trunk: 0, glove: 0, cabin: 1, head: 0.6, exp: 1.1, fov: 38 },
   { cam: [3.55, 2.35, -1.45], tgt: [1.3, 0.5, 0], hood: 1, dL: 0, dR: 0, trunk: 0, glove: 0, bay: 1, head: 0.6, exp: 1.05 },
-  { cam: [-0.15, 1.18, 1.5], tgt: [0.27, 0.64, 0.45], hood: 0, dL: 0, dR: 1, trunk: 0, glove: 1, cabin: 1, head: 0.6, exp: 1.1, fov: 36 },
+  { cam: [-0.9, 1.55, -3.3], tgt: [0.15, 0.72, -0.35], hood: 0, dL: 0, dR: 1, trunk: 0, glove: 1, cabin: 1, head: 0.6, exp: 1.1, fov: 36 },
   { cam: [-3.9, 2.1, 1.6], tgt: [-1.65, 0.62, 0], hood: 0, dL: 0, dR: 0, trunk: 1, glove: 0, trunkL: 1, head: 0.6, exp: 1.05 },
   { cam: [5.2, 0.85, 2.7], tgt: [0, 0.55, 0], hood: 0, dL: 0, dR: 0, trunk: 0, glove: 0, head: 3, beams: 1, exp: 0.75 },
 ];
@@ -1430,7 +1606,8 @@ const cur = { cam: new THREE.Vector3(...STOPS[0].cam).add(new THREE.Vector3(1.5,
 let active = 0;
 const GEAR_NAMES = ['Parked', 'The cabin', 'Under the hood', 'Glovebox', 'Nitrous kit', 'The keys'];
 const fxEl = document.getElementById('fx');
-let fovKick = 0, shake = 0, carSpeed = 0;
+let fovKick = 0, shake = 0, carSpeed = 0, hop = 0, hopT = 0;
+const HOP_OUT = 0.55, HOP_IN = 1.25, HOP_D = 32;
 addEventListener('stopchange', e => {
   if (e.detail === active) return;
   active = e.detail;
@@ -1439,10 +1616,146 @@ addEventListener('stopchange', e => {
   document.getElementById('fxName').textContent = GEAR_NAMES[active];
   fxEl.classList.remove('go'); void fxEl.offsetWidth; fxEl.classList.add('go');
   fovKick = 16; shake = 1;
+  music.shift();
+  if (intro === 'done' && hop === 0) { hop = 1; hopT = 0; } // drive around the block: out the front, back in from behind
 });
 active = window.__active || 0;
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, reduceFx = reduce;
+
+/* ---------- soundtrack: an original arcade-racer track (minor key, 140 BPM), synthesized live (no audio files) ---------- */
+const music = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const btn = document.getElementById('muteBtn');
+  let ctx = null, master, comp, verbIn, echo, drive, drums, noiseBuf, timer = 0, step = 0, nextT = 0, started = false;
+  let on = localStorage.getItem('music') !== 'off';
+  const BPM = 140, SPB = 60 / BPM / 4; // seconds per 16th
+  const f = m => 440 * Math.pow(2, (m - 69) / 12);
+  // 8-bar loop in D minor: Dm | Dm | Bb | C | Dm | Dm | Gm | A  (the A major bar pulls hard back to Dm)
+  const PAD = { Dm: [50, 53, 57, 62], Bb: [50, 53, 58, 62], C: [52, 55, 60, 64], Gm: [50, 55, 58, 62], A: [49, 52, 57, 61] };
+  const ROOT = { Dm: 38, Bb: 34, C: 36, Gm: 31, A: 33 };
+  const BARS = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A'];
+  // acid line: [16th step] -> [semitones above the chord root, accent]
+  const ACID = { 0: [0, 1], 2: [0, 0], 3: [12, 1], 5: [0, 0], 6: [10, 0], 8: [0, 1], 10: [3, 0], 11: [0, 0], 13: [7, 1], 14: [12, 0] };
+  function init() {
+    ctx = new AC();
+    comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.12;
+    master = ctx.createGain(); master.gain.value = 0;
+    master.connect(comp); comp.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const len = Math.floor(ctx.sampleRate * 1.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4); }
+    const verb = ctx.createConvolver(); verb.buffer = ir; verbIn = ctx.createGain(); verbIn.gain.value = 0.25; verbIn.connect(verb); verb.connect(master);
+    echo = ctx.createDelay(1); echo.delayTime.value = SPB * 3; const fb = ctx.createGain(); fb.gain.value = 0.3; const wet = ctx.createGain(); wet.gain.value = 0.2;
+    echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(master);
+    // drum bus: saturated so the kit hits harder
+    drums = ctx.createWaveShaper(); const dc = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; dc[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); } drums.curve = dc;
+    const dg = ctx.createGain(); dg.gain.value = 0.8; drums.connect(dg); dg.connect(master);
+    // acid channel: soft-clip distortion, then a lowpass to tame the fizz
+    drive = ctx.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 4); } drive.curve = curve;
+    const tame = ctx.createBiquadFilter(); tame.type = 'lowpass'; tame.frequency.value = 2200; tame.Q.value = 0.5; const lg = ctx.createGain(); lg.gain.value = 0.09;
+    drive.connect(tame); tame.connect(lg); lg.connect(master); lg.connect(echo); lg.connect(verbIn);
+  }
+  const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+  function noise(t, dur, peak, type, freq, dest = master, q = 1) {
+    const s = ctx.createBufferSource(), bf = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; bf.type = type; bf.frequency.value = freq; bf.Q.value = q;
+    s.connect(bf); bf.connect(g); g.connect(dest); env(g, t, 0.002, peak, dur); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  }
+  function kick(t, v = 1) { // deep body + punchy click
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.09); o.frequency.exponentialRampToValueAtTime(36, t + 0.35);
+    o.connect(g); g.connect(drums); env(g, t, 0.002, 1.25 * v, 0.34); o.start(t); o.stop(t + 0.42);
+    noise(t, 0.015, 0.35 * v, 'highpass', 2500, drums);
+  }
+  function snare(t, v = 1) { // fat body, crack, clap layer and a room tail
+    noise(t, 0.22, 0.55 * v, 'bandpass', 1800, drums, 0.6); noise(t, 0.1, 0.3 * v, 'highpass', 5000, drums);
+    for (const d of [0, 0.011, 0.022]) noise(t + d, 0.05, 0.18 * v, 'bandpass', 1200, drums, 1.5);
+    noise(t, 0.3, 0.22 * v, 'bandpass', 2000, verbIn, 0.7);
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.07); o.connect(g); g.connect(drums); env(g, t, 0.002, 0.45 * v, 0.11); o.start(t); o.stop(t + 0.16);
+  }
+  function tom(t, m) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f(m) * 1.6, t); o.frequency.exponentialRampToValueAtTime(f(m), t + 0.12); o.connect(g); g.connect(drums); env(g, t, 0.002, 0.6, 0.22); o.start(t); o.stop(t + 0.3); }
+  // driving bass: detuned saws, plucked filter, pumping 8ths
+  function bass(m, t, vel) {
+    const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.Q.value = 6;
+    lp.frequency.setValueAtTime(1400 * vel, t); lp.frequency.exponentialRampToValueAtTime(220, t + 0.14);
+    for (const dt of [-10, 10]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f(m); o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + 0.22); }
+    lp.connect(g); g.connect(master); env(g, t, 0.003, 0.2, 0.17);
+  }
+  // acid: one saw through a squelchy resonant filter that snaps open on each note (late-90s big-beat style)
+  function acid(m, t, accent, open) {
+    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f(m);
+    lp.type = 'lowpass'; lp.Q.value = accent ? 16 : 11;
+    lp.frequency.setValueAtTime(open * (accent ? 4.5 : 2.6), t); lp.frequency.exponentialRampToValueAtTime(open, t + 0.13);
+    o.connect(lp); lp.connect(g); g.connect(drive); env(g, t, 0.003, accent ? 0.5 : 0.32, 0.15); o.start(t); o.stop(t + 0.2);
+  }
+  // ride: a washy metallic tick for the second pass
+  function ride(t, v = 1) { noise(t, 0.28, 0.045 * v, 'bandpass', 6200, drums, 2.5); noise(t, 0.06, 0.03 * v, 'highpass', 9000, drums); }
+  // zap: a quick falling arcade blip into the echo
+  function zap(t) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle';
+    o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.2);
+    o.connect(g); g.connect(master); g.connect(echo); env(g, t, 0.002, 0.12, 0.2); o.start(t); o.stop(t + 0.25);
+  }
+  // stab: a short, low, detuned chord hit with some room and echo
+  function stab(notes, t) {
+    const bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(1500, t); bp.frequency.exponentialRampToValueAtTime(380, t + 0.12); bp.Q.value = 3;
+    for (const m of notes) for (const dt of [-12, 12]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f(m - 12); o.detune.value = dt; o.connect(bp); o.start(t); o.stop(t + 0.2); }
+    bp.connect(g); g.connect(master); g.connect(echo); g.connect(verbIn); env(g, t, 0.003, 0.07, 0.15);
+  }
+  function play(st, t) {
+    const s16 = st % 16, bar = Math.floor(st / 16) % 8, pass = Math.floor(st / 128) % 2, ch = BARS[bar];
+    // big-beat breakbeat: syncopated kicks, hard 2 and 4, ghost snares, open hats on the offbeats
+    const brk = pass === 1 && bar === 7 && s16 < 8;   // second time round: drums drop out for half a bar before the fill
+    const K = bar % 2 ? [0, 6, 10, 13] : [0, 6, 10];
+    if (!brk && K.includes(s16)) kick(t, s16 === 0 ? 1 : 0.85);
+    if (!brk && (s16 === 4 || s16 === 12)) snare(t);
+    if (!brk && (s16 === 7 || s16 === 9 || (s16 === 15 && bar % 2 === 0))) snare(t, 0.22);
+    if (pass === 1 && !brk && s16 % 4 === 0) ride(t, s16 === 0 ? 1.2 : 0.8);
+    if ((bar === 3 || bar === 7) && s16 === 14) zap(t);
+    if (bar === 7 && s16 >= 8 && s16 % 2 === 0) tom(t, { 8: 50, 10: 45, 12: 41, 14: 38 }[s16]); // tom fill into the loop
+    if (bar === 7 && s16 >= 13) snare(t, 0.75);
+    if (brk) { /* hats out too */ }
+    else if (s16 === 2 || s16 === 14) noise(t, 0.16, 0.09, 'highpass', 6500, drums);           // open hats
+    else if (s16 % 2 === 0) noise(t, 0.035, 0.08, 'highpass', 8000, drums);                    // closed hats
+    else noise(t, 0.018, 0.035, 'highpass', 10000, drums);                                     // shaker 16ths
+    if (st % 128 === 0) noise(t, 1.4, 0.12, 'highpass', 5000, verbIn);                        // crash at the top of the loop
+    // bass locks to the kick: root on the kicks, octave pops in between
+    const BL = { 0: [0, 1], 3: [0, 0.6], 6: [0, 0.9], 8: [12, 0.8], 10: [0, 0.9], 11: [12, 0.7], 13: [7, 0.8], 14: [10, 0.75] }[s16];
+    if (BL) bass(ROOT[ch] + BL[0], t, BL[1]);
+    const A = ACID[s16];
+    if (A) acid(ROOT[ch] + 12 + A[0], t, A[1], 180 + bar * 45 + pass * 90);
+    if (bar % 2 === 1 && (s16 === 2 || s16 === 7)) stab(PAD[ch], t);
+    if (bar === 7) noise(t, SPB, 0.02 + s16 * 0.006, 'bandpass', 800 + s16 * 400, master, 2);   // riser
+  }
+  function pump() { while (nextT < ctx.currentTime + 0.12) { play(step, nextT); step++; nextT += SPB; } }
+  function startLoop() { if (timer) return; nextT = ctx.currentTime + 0.06; timer = setInterval(pump, 25); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(0.65, ctx.currentTime, 0.3); ui(); }
+  function stopLoop() { if (!timer) return; clearInterval(timer); timer = 0; master.gain.setTargetAtTime(0, ctx.currentTime, 0.08); ui(); }
+  const audible = () => !!(ctx && timer && ctx.state === 'running');
+  function ui() {
+    const live = audible();
+    btn.classList.toggle('off', !on); btn.classList.toggle('playing', on && live); btn.classList.toggle('waiting', on && !live);
+    btn.setAttribute('aria-pressed', String(!on)); btn.setAttribute('aria-label', !on ? 'Unmute music' : live ? 'Mute music' : 'Start music');
+    btn.querySelector('.lbl').textContent = !on ? 'Unmute' : live ? 'Mute' : 'Play music';
+  }
+  function start() { if (!AC || !on) return; if (!ctx) { init(); ctx.onstatechange = ui; } ctx.resume().then(ui, ui); started = true; startLoop(); }
+  btn.addEventListener('click', e => { e.stopPropagation(); if (on && !audible()) { start(); return; } on = !on; localStorage.setItem('music', on ? 'on' : 'off'); ui(); if (on) start(); else if (ctx) stopLoop(); });
+  addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea/i.test(e.target.tagName)) { e.stopPropagation(); btn.click(); } }, true);
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (on && started) ctx.resume(); });
+  ui();
+  return {
+    start,
+    get started() { return started; },
+    shift() { // gear change: whoosh and a rev
+      if (!ctx || !timer) return; const t = ctx.currentTime;
+      const s = ctx.createBufferSource(), bf = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; bf.type = 'bandpass'; bf.Q.value = 1.4;
+      bf.frequency.setValueAtTime(300, t); bf.frequency.exponentialRampToValueAtTime(3200, t + 0.4); s.connect(bf); bf.connect(g); g.connect(master); env(g, t, 0.05, 0.25, 0.4); s.start(t); s.stop(t + 0.5);
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), og = ctx.createGain(); o.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 700;
+      o.frequency.setValueAtTime(55, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.45); o.frequency.exponentialRampToValueAtTime(70, t + 0.7);
+      o.connect(lp); lp.connect(og); og.connect(master); env(og, t, 0.04, 0.16, 0.65); o.start(t); o.stop(t + 0.8);
+    }
+  };
+})();
+// returning visitors (intro already played this session) get the music on their first tap or key press
+const firstGesture = e => { if (e.target.closest && e.target.closest('#muteBtn')) return; for (const ev of ['pointerdown', 'keydown', 'touchend']) removeEventListener(ev, firstGesture); music.start(); };
 
 /* ---------- intro: press start, then the car drives up ---------- */
 const DRIVE_FROM = -26, DRIVE_T = 3.2;
@@ -1454,11 +1767,12 @@ if (!reduce && !sessionStorage.getItem('started')) {
   car.position.x = DRIVE_FROM;
   scrollTo(0, 0);
   setTimeout(() => document.getElementById('pressStart').focus({ preventScroll: true }), 300);
-} else startEl.remove();
+} else { startEl.remove(); for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, firstGesture); }
 function pressStart() {
   if (intro !== 'title') return;
   sessionStorage.setItem('started', '1');
   intro = 'drive'; driveT = 0;
+  music.start();
   startEl.classList.add('leave');
   setTimeout(() => startEl.remove(), 700);
   fovKick = 10;
@@ -1507,12 +1821,13 @@ const lowEnd = matchMedia('(pointer: coarse)').matches || Math.min(screen.width,
 const cubeRT = new THREE.WebGLCubeRenderTarget(lowEnd ? 64 : 128, { type: THREE.HalfFloatType });
 const cubeCam = new THREE.CubeCamera(0.3, 110, cubeRT);
 scene.add(cubeCam);
-for (const m of [M.paint, M.gloss, M.chrome, M.alloy, M.gold, M.glass, M.shade, M.tailDim, M.lens]) { m.envMap = cubeRT.texture; m.envMapIntensity = m === M.glass ? 3 : 2.6; m.needsUpdate = true; }
+for (const m of [M.paint, M.gloss, M.chrome, M.alloy, M.gold, M.glass, M.shade, M.lens]) { m.envMap = cubeRT.texture; m.envMapIntensity = m === M.glass ? 3 : 2.6; m.needsUpdate = true; }
+for (const m of model.mats) { m.envMap = cubeRT.texture; m.envMapIntensity = 1.4; m.needsUpdate = true; }
 let cubeN = 0;
 function updateReflections(force) {
   if (!force && (cubeN++ % (lowEnd ? 6 : 3))) return;
   car.visible = false;
-  cubeCam.position.set(car.position.x, 0.95, car.position.z);
+  cubeCam.position.set(THREE.MathUtils.clamp(car.position.x, -3, 3), 0.95, car.position.z); // stay on the lit block while the car is off-screen, so it never comes back reflecting darkness
   cubeCam.update(renderer, scene);
   car.visible = true;
 }
@@ -1572,7 +1887,7 @@ function resize() {
   frame();
 }
 // portrait screens: the opening shot sits lower and looks up a touch, so the skyline clears the storefronts
-const HERO_PORTRAIT = { cam: [5.6, 0.9, -5.7], tgt: [0, 1.9, 0], off: 0.3 };
+const HERO_PORTRAIT = { cam: [6.1, 0.95, -6.2], tgt: [0, 1.9, 0], off: 0.3 };
 const tallPhone = () => mobile && camera.aspect < 0.62; // tablets keep the regular opening shot so the car stays above the text
 const heroOff = () => (tallPhone() ? HERO_PORTRAIT.off : 0.2);
 const heroPose = () => (tallPhone() ? HERO_PORTRAIT : STOPS[0]);
@@ -1661,10 +1976,19 @@ function tick() {
     car.rotation.z = p < 0.12 ? Math.sin(p / 0.12 * Math.PI) * 0.012 : p > 0.7 ? -Math.sin((p - 0.7) / 0.3 * Math.PI) * 0.02 : 0;
     if (p >= 1) arrive();
   }
+  if (hop) {
+    hopT += dt;
+    let nx, pitch;
+    if (hopT < HOP_OUT) { const p = hopT / HOP_OUT; nx = HOP_D * p * p; pitch = Math.sin(Math.min(1, p * 2) * Math.PI) * 0.014; }   // launch: squat and go
+    else { const q = Math.min(1, (hopT - HOP_OUT) / HOP_IN), e = 1 - Math.pow(1 - q, 3); nx = -HOP_D * (1 - e); pitch = q > 0.65 ? -Math.sin((q - 0.65) / 0.35 * Math.PI) * 0.02 : 0; if (q >= 1) { hop = 0; nx = 0; pitch = 0; } }
+    const dx = hopT < HOP_OUT || !hop ? nx - car.position.x : nx - car.position.x;
+    if (Math.abs(dx) < 10) { carSpeed = dx / Math.max(dt, 1e-3); wheels.forEach(w => { w.rotation.z -= dx / 0.345; }); } // skip the wrap-around jump
+    car.position.x = nx; car.rotation.z = pitch;
+  }
   glow.position.x = under.position.x = car.position.x;
 
   // parts
-  for (const p of ['hood', 'dL', 'dR', 'trunk', 'glove']) cur[p] = ease(cur[p], S[p] || 0, kp);
+  for (const p of ['hood', 'dL', 'dR', 'trunk', 'glove']) cur[p] = ease(cur[p], hop ? 0 : S[p] || 0, hop ? kp * 2.5 : kp); // panels shut while driving
   for (const p of ['cabin', 'bay', 'trunkL', 'beams']) cur[p] = ease(cur[p], S[p] || 0, k);
   cur.head = ease(cur.head, S.head, k); cur.exp = ease(cur.exp, S.exp, k);
   const sm = x => x * x * (3 - 2 * x);
@@ -1673,6 +1997,13 @@ function tick() {
   doors[0].g.rotation.y = -sm(cur.dL) * 1.15;
   doors[1].g.rotation.y = sm(cur.dR) * 1.15;
   glove.rotation.z = sm(cur.glove) * 1.25;
+  if (model.ok) {
+    model.doorD.rotation.y = sm(cur.dL) * 1.1;
+    model.doorP.rotation.y = -sm(cur.dR) * 1.1;
+    model.hatch.rotation.z = -sm(cur.trunk) * 1.05;
+    const hi = intro === 'done' ? cur.head : 3;
+    model.headMats.forEach(m => { m.emissiveIntensity = 0.15 + hi * 0.65; });
+  }
   cabinLight.intensity = cur.cabin * 2.2;
   bayLight.intensity = cur.bay * 2.5;
   trunkLight.intensity = cur.trunkL * 2.2;
@@ -1689,7 +2020,7 @@ function tick() {
 
   // labels
   for (const p of pinEls) {
-    const show = p.stop === active && (p.stop !== 2 || cur.hood > 0.8) && (p.stop !== 4 || cur.trunk > 0.8) && (p.stop !== 3 || cur.glove > 0.8);
+    const show = !hop && p.stop === active && (p.stop !== 2 || cur.hood > 0.8) && (p.stop !== 4 || cur.trunk > 0.8) && (p.stop !== 3 || cur.glove > 0.8);
     if (show) {
       tmpV.copy(p.v).applyMatrix4(car.matrixWorld).project(camera);
       const vis = tmpV.z < 1 && Math.abs(tmpV.x) < 1.1 && Math.abs(tmpV.y) < 1.1;
